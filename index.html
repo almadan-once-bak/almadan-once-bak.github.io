@@ -42,7 +42,7 @@ button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var
 main{padding-block:20px 8px}
 #durum{border-radius:12px;padding:16px 18px;margin-bottom:18px}
 #durum h2{font-size:30px;font-weight:700;margin-bottom:6px;overflow-wrap:anywhere}
-.kotu{background:var(--red);color:#fff}.dikkat{background:var(--org)}.notr{background:var(--card);border:1px solid var(--line)}
+.yok{background:light-dark(#1c6b3b,#23703f);color:#fff}.kotu{background:var(--red);color:#fff}.dikkat{background:var(--org)}.notr{background:var(--card);border:1px solid var(--line)}
 .firma{border-top:2px solid var(--ink);padding-block:16px 22px}
 .firma>h3{font-size:23px;font-weight:700;overflow-wrap:anywhere}
 .yer{color:var(--soft);font-size:15px;margin:2px 0 12px}
@@ -126,20 +126,20 @@ ${g.diger.length ? `<details><summary>Bu firmanın listedeki diğer kayıtları 
 function hukum(c, yazi) {
   const ad = `“${esc(yazi)}”`, f = c.f, n = c.n;
   const saglik = c.gruplar.some(g => g.yer === 'marka' && g.kayit.some(x => x.r.liste === 'S'));
-  const bak = 'Paketin arkasındaki üretici firmayı ve parti numarasını aşağıdakiyle karşılaştır.';
+  const bak = 'Paketteki firma adı ve parti numarası aşağıdakiyle aynı mı, bak.';
   switch (c.tur) {
     case 'marka':
-      if (c.turYok) return ['dikkat', `${ad}: bu ürün için kayıt yok, aynı adla başka ürün listede`, `Bu adla ${n} kayıt var ama yazdığın ürün türünde değil. ${bak}`];
-      return ['kotu', `${ad} listede`, `${n} kayıt bulundu${f > 1 ? `, ${f} farklı firmada` : ''}. ${saglik ? 'Aralarında sağlığı tehlikeye düşürebilecek gıda kaydı var. ' : ''}${c.sayi.length ? (c.partiVar ? 'Yazdığın numara da kayıtlarda geçiyor. ' : 'Yazdığın numara bu kayıtlarda yok, parti farklı olabilir. ') : ''}${bak}`];
+      if (c.turYok) return ['dikkat', `${ad} yok, ama bu markanın başka ürünü listede`, `Bu adla ${n} kayıt var. ${bak}`];
+      return ['kotu', `Dikkat: ${ad} listede`, `${n} kayıt var${f > 1 ? `, ${f} farklı firmada` : ''}. ${saglik ? 'Sağlığı tehlikeye düşürebilecek ürün kaydı da var. ' : ''}${c.sayi.length ? (c.partiVar ? 'Yazdığın numara da kayıtlarda geçiyor. ' : 'Yazdığın numara bu kayıtlarda yok, parti farklı olabilir. ') : ''}${bak}`];
     case 'firmaTam': return ['dikkat', 'Bu firmanın listede kaydı var', `${ad} için ${n} kayıt bulundu. Elindeki ürün ve parti numarası aşağıdakilerden biri mi, karşılaştır.`];
-    case 'firma': return ['dikkat', `${ad} bir firma adında geçiyor`, `${f} firma, ${n} kayıt. Paketteki üretici aynı firma mı, tam adını karşılaştır.`];
-    case 'benzer': return ['dikkat', `${ad} birebir yok, benzer adlar var`, 'Aşağıdakiler başka markalar olabilir. Paketteki adla harf harf karşılaştır.'];
+    case 'firma': return ['dikkat', `${ad} bir firma adında geçiyor`, 'Paketteki üretici aşağıdaki firma mı, tam adına bak. Değilse bu kayıt senin ürününle ilgili değil.'];
+    case 'benzer': return ['dikkat', `${ad} birebir yok, benzer adlar var`, 'Aşağıdakiler başka markalar olabilir. Paketteki adla karşılaştır.'];
     case 'kismi': return ['dikkat', `${ad} birebir yok`, 'Yazdığın kelimelerin yalnızca bir kısmı bu kayıtlarda geçiyor. Farklı firmalar olabilir.'];
     case 'genel': return ['notr', `${ad} ${n} kayıtta geçiyor`, 'Bu çok genel bir ifade, tek başına bir markayı göstermez. Paketteki markayı veya firmayı da yaz.'];
     case 'sadeceSayi': return ['notr', 'Marka veya firma adını da yaz', 'Parti numarası tek başına yetmez, farklı firmalar aynı numarayı kullanabiliyor.'];
     case 'yok':
       if (c.magaza) return ['notr', `${ad} için kayıt yok`, 'Mağaza adı yerine paketteki markayı ve arkasındaki üretici firmayı yaz.'];
-      return ['notr', `${ad} bu listelerde bulunamadı`, 'Bu, ürünün güvenli olduğu anlamına gelmez. Bir de paketin arkasındaki üretici firma adıyla ara, aynı firma başka markayla listede olabilir.'];
+      return [c.oz.join('').length > 2 ? 'yok' : 'notr', `${ad} adıyla listede kayıt yok`, 'Bu, ürünün güvenli olduğunu garanti etmez. Paketin arkasındaki üretici firmayı da ara.'];
   }
 }
 function ciz() {
@@ -160,7 +160,7 @@ function ciz() {
   if (foto?.asama) { d = null; liste = []; }
   else if (foto && !yazi) {
     d = foto.hata ? ['dikkat', 'Fotoğraf okunamadı', foto.hata]
-      : ['notr', foto.sec.length ? 'Okuduğum yazılar listede yok' : 'Fotoğrafta yazı okuyamadım', foto.sec.length ? 'Marka yukarıda doğru okunduysa bu adla kayıt bulunamadı. Yanlış okunduysa adı elle yaz. Aynı firma başka markayla listede olabilir, paketin arkasındaki üretici yazısını da çek. Kayıt çıkmaması ürünün güvenli olduğunu kanıtlamaz.' : 'Paketi biraz daha yakından, düz ve aydınlıkta çek ya da adı elle yaz.'];
+      : ['notr', foto.sec.length ? 'Markayı seçemedim' : 'Fotoğrafta yazı okuyamadım', foto.sec.length ? 'Yukarıda marka görünüyorsa ona dokun. Görünmüyorsa adı elle yaz.' : 'Paketi yakından ve aydınlıkta tekrar çek ya da adı elle yaz.'];
   }
   const D = $('durum');
   D.hidden = !d;
@@ -179,7 +179,7 @@ function fotoCiz(yazi) {
     O.querySelector('i').style.width = foto.yuzde + '%';
     return;
   }
-  O.innerHTML = foto.sec.length ? `<p>${foto.eslesti ? 'Fotoğrafta okunan ve listede geçen ad. Pakettekiyle aynı mı?' : 'Fotoğrafta okunan yazılar:'}</p><div class="sec">${foto.sec.map(a => `<button type="button" data-a="${esc(a)}" aria-pressed="${a === yazi}">${esc(a)}</button>`).join('')}</div>` : '';
+  O.innerHTML = foto.sec.length ? `<p>${foto.eslesti ? 'Fotoğrafta bu adı okudum. Pakettekiyle aynı mı?' : foto.sec.includes(yazi) ? 'Markayı böyle okudum. Yanlışsa doğrusuna dokun ya da elle yaz.' : 'Fotoğrafta bunları okudum:'}</p><div class="sec">${foto.sec.map(a => `<button type="button" data-a="${esc(a)}" aria-pressed="${a === yazi}">${esc(a)}</button>`).join('')}</div>` : '';
 }
 async function cek(e) {
   const f = e.target.files[0]; e.target.value = '';
@@ -194,6 +194,10 @@ async function cek(e) {
     const iri = [...s].sort((a, b) => b.h - a.h).map(x => x.t).filter(t => (t.match(/\p{L}/gu) || []).length > 2 && t.length < 45);
     foto = {eslesti: es.length > 0, sec: es.length ? es.map(x => x.ad) : [...new Set(iri)].slice(0, 8)};
     if (es.length) q.value = es[0].ad;
+    else { // En iri yazılardan güvenle okunan ilk ad markadır; emin değilsek seçimi kullanıcıya bırak
+      const m = [...s].sort((a, b) => b.h - a.h).slice(0, 2).find(x => Math.max(...s.filter(y => y.t === x.t).map(y => y.g)) > .9 && foto.sec.includes(x.t) && (x.t.match(/\p{L}/gu) || []).length > 3 && Arama.ara(data, x.t).tur === 'yok');
+      if (m) q.value = m.t;
+    }
   } catch (h) {
     if (no !== sira) return;
     foto = {sec: [], hata: /indir|fetch|load|network/i.test(h.message) ? 'Yazı okuyucu indirilemedi. İnternetini kontrol et veya adı elle yaz.' : 'Başka bir fotoğraf dene veya adı elle yaz.'};
