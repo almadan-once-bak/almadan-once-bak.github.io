@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://almadan-once-bak.github.io/sitemap.xml

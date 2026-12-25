@@ -1,0 +1,216 @@
+// Arama kuralları. Hem sayfa hem deneme betiği bunu kullanır.
+const Arama = (() => {
+  const MAP = {ı:'i',ş:'s',ğ:'g',ü:'u',ö:'o',ç:'c',â:'a',î:'i',û:'u'};
+  const norm = s => (s || '').toLocaleLowerCase('tr').replace(/[ışğüöçâîû]/g, c => MAP[c])
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/['’`]/g, '').replace(/(?:[a-z]\.){2,}/g, m => m.replace(/\./g, '') + ' ')
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+  const words = s => { const n = norm(s); return n ? n.split(' ') : []; };
+
+  // Şirket unvanlarının neredeyse hepsinde geçen, ayırt etmeyen kelimeler
+  const UNVAN = new Set(words(`ve gıda sanayi san ticaret tic limited ltd şirketi şti anonim aş a ş ithalat ithal ihracat ihr pazarlama paz üretim
+    imalat imalatı inşaat inş turizm tekstil nakliyat nakliye otomotiv hayvancılık tarım ürünleri ürünler ürn mamulleri mamülleri maddeleri taahhüt
+    dağıtım petrol temizlik emlak iç dış toptan perakende işletmeleri işletmesi fabrikası marka firma company co com www tr tasf hal iflas since ile için`));
+  // Ürün türleri ve pek çok markada geçen yöre / övgü kelimeleri
+  const GENEL = new Set(words(`süt et eti etli etleri yağ yağı yağlı yağlar peynir peyniri kaşar tereyağı tereyağ yoğurt yoğurdu ayran krema kaymak lor tulum beyaz taze eski tam yarım az
+    eritme tost pizza pizzalık çeşnili olgunlaştırılmış sucuk sucukları sucuğu salam sosis pastırma kavurma kıyma kıymalı köfte döner kebap kebabı lahmacun pide
+    harcı harç harci mantı börek böreği dana kuzu koyun keçi manda inek sığır deve piliç tavuk hindi kanatlı kangal parmak dilimli fermente ısıl işlem görmüş çiğ pişmiş dondurulmuş
+    zeytinyağı zeytinyağ zeytin riviera sızma natürel naturel birinci soğuk sıkım taşbaskı baskı ayçiçek mısır bal balı ballı petek petekli süzme çiçek çam kestane ıhlamur kovan
+    pekmez pekmezi üzüm sirke sirkesi salça salçası nar ekşisi baharat baharatları biber kekik sumak pul toz tatlı acı kırmızı kara siyah çay çayı kahve kahvesi yeşil
+    çikolata kakao kakaolu baklava fıstık fıstıklı fıstığı antep macun macunu bitkisel karışımı karışım karışık takviye edici içecek içeceği aromalı kapsül ginseng epimedyumlu kombi tomurcuk
+    tuzlu tuzsuz tuz sade doğal organik gurme premium ekstra gold lüks özel yöresel geleneksel köy köylü yayla çiftlik çiftliği mandıra mandırası kasap kasabı market
+    ayvalık ege edremit trabzon afyon afyonkarahisar karahisar balıkesir kayseri konya bursa izmir aydın adana urfa erzincan kars istanbul ankara antalya hatay gaziantep van
+    birlik kooperatifi koop lezzet lezzeti usta öz yeni salonu lokantası restaurant restoran gr g kg ml l lt litre adet paket kutu şişe teneke pet`));
+
+  // Ürünün ne olduğunu söyleyen kelimeler: "bu markanın bu ürünü listede mi" ayrımı için
+  const TUR = new Set(words(`peynir peyniri kaşar tereyağı tereyağ yoğurt yoğurdu ayran krema kaymak lor tulum sucuk salam sosis pastırma kavurma kıyma köfte döner mantı
+    zeytinyağı zeytinyağ bal balı pekmez pekmezi sirke sirkesi salça salçası sumak kekik biber çay çayı kahve kahvesi çikolata baklava macun macunu kapsül`));
+  const MAGAZA = new Set(words('a101 bim şok migros carrefour carrefoursa file hakmar metro tarım kredi'));
+
+  const AG = 'marka', FI = 'firma';
+  function hazirla(rows) {
+    return rows.map((r, i) => {
+      const bos = x => !x || x === '-';
+      const mk = words((bos(r.marka) ? '' : r.marka) + ' ' + r.urun), fw = words(r.firma);
+      const cift = a => a.slice(1).map((w, j) => '~' + a[j] + w) /* bitişik yazım: Koca Sinan = Kocasinan */;
+      return {...r, i, mk: new Set([...mk, ...cift(mk)]), fw: new Set([...fw, ...cift(fw)]),
+        fkey: norm(r.firma), pn: norm(r.parti).replace(/ /g, '')};
+    });
+  }
+  // Harf hatası sayısı (yan yana iki harfin yer değişmesi tek hata)
+  function mesafe(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return 99;
+    let pp, p = Array.from({length: b.length + 1}, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const c = [i];
+      for (let j = 1; j <= b.length; j++) {
+        c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1]));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) c[j] = Math.min(c[j], pp[j - 2] + 1);
+      }
+      pp = p; p = c;
+    }
+    return p[b.length];
+  }
+  // 3 = aynı kelime, 2 = böyle başlıyor, 1 = yazımı benziyor
+  function kelime(t, set) {
+    if (set.has(t) || set.has('~' + t)) return 3;
+    let best = 0;
+    const max = t.length >= 8 ? 2 : t.length >= 5 ? 1 : 0;
+    for (const w of set) {
+      if (t.length >= 3 && w.startsWith(t) && (GENEL.has(t) || !GENEL.has(w))) return 2;
+      if (max && !best && w.length >= 4 && !GENEL.has(w) && w[0] === t[0] && mesafe(t, w, max) <= max) best = 1;
+    }
+    return best;
+  }
+  function puan(toks, set) {
+    if (!toks.length) return 0;
+    if (toks.length > 1 && (set.has(toks.join('')) || set.has('~' + toks.join('')))) return 3;
+    let m = 3;
+    for (const t of toks) { m = Math.min(m, kelime(t, set)); if (!m) return 0; }
+    return m;
+  }
+  const genelMi = t => GENEL.has(t) || /^\d+(g|gr|kg|ml|l|lt|litre)$/.test(t);
+
+  function ara(data, q) {
+    const hepsi = words(q).filter(t => !UNVAN.has(t));
+    const oz = hepsi.filter(t => !genelMi(t) && (t.length > 1) && !/^\d+$/.test(t));
+    const genel = hepsi.filter(t => genelMi(t) && !/^\d/.test(t) && t.length > 1);
+    const sayi = hepsi.filter(t => /^\d{3,}$/.test(t) || (/\d/.test(t) && /[a-z]/.test(t) && !genelMi(t)));
+    let ozAd = oz.filter(t => !/\d/.test(t));
+    if (!ozAd.length && !genel.length) ozAd = oz; // A101 gibi, içinde rakam olan adlar
+    const cevap = {tur: 'bos', oz: ozAd, genel, sayi, gruplar: [], n: 0};
+    cevap.magaza = hepsi.length === 1 && MAGAZA.has(hepsi[0]);
+    if (!ozAd.length) {
+      if (!genel.length && !sayi.length) return cevap;
+      // Marka adı genel kelimelerden oluşuyorsa (ör. Tarım Birlik) ve aynen yazıldıysa marka say
+      const nq = norm(q);
+      const ayni = nq.includes(' ') ? data.filter(r => norm(r.marka) === nq) : [];
+      if (ayni.length && !data.some(r => norm(r.urun) === nq)) return bitir(cevap, 'marka', ayni.map(r => ({r, yer: AG, s: 3})), data);
+      if (!genel.length) { cevap.tur = 'sadeceSayi'; return cevap; }
+      // Yalnızca genel kelime: hüküm verme, geçen kayıtları göster
+      const hit = data.filter(r => genel.every(t => kelime(t, r.mk) >= 2 || kelime(t, r.fw) === 3));
+      return bitir(cevap, hit.length ? 'genel' : 'yok', hit.map(r => ({r, yer: AG, s: 2})), data);
+    }
+    // Firma unvanı aynen yazıldıysa yalnızca o firma
+    const tamAd = norm(q);
+    if (tamAd.length >= 8 && !data.some(r => norm(r.marka) === tamAd)) {
+      const f = data.filter(r => r.fkey === tamAd || r.firma.split('-').some(p => norm(p) === tamAd));
+      if (f.length) return bitir(cevap, 'firmaTam', f.map(r => ({r, yer: FI, s: 3})), data);
+    }
+    const adaylar = [];
+    for (const r of data) {
+      const a = puan(ozAd, r.mk), f = puan(ozAd, r.fw);
+      let s = Math.max(a, f), yer = a >= f && a ? AG : FI;
+      // Bir kısmı markada bir kısmı firmada geçebilir
+      if (!s) { const k = puan(ozAd, new Set([...r.mk, ...r.fw])); if (k) { s = k; yer = FI; } }
+      if (s) adaylar.push({r, yer, s});
+    }
+    const kesin = adaylar.filter(x => x.s === 3);
+    if (kesin.length) return bitir(cevap, kesin.some(x => x.yer === AG) ? 'marka' : 'firma', kesin, data);
+    if (adaylar.length) {
+      const m = Math.max(...adaylar.map(x => x.s));
+      return bitir(cevap, 'benzer', adaylar.filter(x => x.s === m), data);
+    }
+    // Birden çok kelimeden yalnızca bir kısmı tutuyorsa benzer say
+    if (ozAd.length > 1) {
+      const k = data.map(r => ({r, yer: AG, s: 1, k: ozAd.filter(t => r.mk.has(t) || r.fw.has(t)).length})).filter(x => x.k);
+      const m = Math.max(0, ...k.map(x => x.k));
+      if (m) return bitir(cevap, 'kismi', k.filter(x => x.k === m), data);
+    }
+    cevap.tur = 'yok';
+    return cevap;
+  }
+  function bitir(c, tur, hit, data) {
+    c.tur = tur;
+    const g = new Map(), turler = c.genel.filter(t => TUR.has(t));
+    for (const x of hit) {
+      const turUyar = turler.some(t => kelime(t, x.r.mk) >= 2);
+      const parti = c.sayi.some(t => x.r.pn && x.r.pn !== '-' && x.r.pn.includes(t) && t.length >= 3);
+      const y = {...x, turUyar, parti};
+      if (!g.has(x.r.fkey)) g.set(x.r.fkey, {firma: x.r.firma, il: x.r.il, ilce: x.r.ilce, kayit: [], diger: []});
+      g.get(x.r.fkey).kayit.push(y);
+    }
+    for (const [k, v] of g) {
+      const ids = new Set(v.kayit.map(x => x.r.i));
+      v.diger = data.filter(r => r.fkey === k && !ids.has(r.i));
+      v.kayit.sort((a, b) => b.parti - a.parti || b.turUyar - a.turUyar);
+      v.yer = v.kayit.some(x => x.yer === AG) ? AG : FI;
+      v.parti = v.kayit.some(x => x.parti); v.turUyar = v.kayit.some(x => x.turUyar);
+    }
+    c.gruplar = [...g.values()].sort((a, b) => b.parti - a.parti || (b.yer === AG) - (a.yer === AG) || b.turUyar - a.turUyar);
+    const sayilan = tur === 'marka' ? c.gruplar.filter(x => x.yer === AG) : c.gruplar;
+    c.f = sayilan.length;
+    c.n = sayilan.reduce((a, x) => a + x.kayit.length, 0);
+    c.turYok = tur === 'marka' && turler.length > 0 && !c.gruplar.some(x => x.yer === AG && x.turUyar);
+    c.partiVar = c.gruplar.some(x => x.parti);
+    return c;
+  }
+
+  // ---- Fotoğraftan okunan satırları listedeki marka ve firma adlarıyla eşle ----
+  const duzelt = w => w.replace(/\d/g, '').length >= 2 * w.replace(/\D/g, '').length && /\d/.test(w) && !genelMi(w) ? w.replace(/0/g, 'o').replace(/1/g, 'i').replace(/5/g, 's').replace(/8/g, 'b') : w;
+  function adlar(data) {
+    const m = new Map(), urunler = new Set(data.map(r => norm(r.urun)));
+    const ekle = (ad, tur) => {
+      const w = words(ad), oz = w.filter(t => !UNVAN.has(t) && !genelMi(t) && t.length > 1 && !/^\d+$/.test(t));
+      if (!w.length || (!oz.length && w.length < 2)) return;
+      if (!m.has(tur + w.join(' '))) m.set(tur + w.join(' '), {ad, tur, w, oz});
+    };
+    for (const r of data) {
+      if (r.marka && r.marka !== '-' && !(urunler.has(norm(r.marka)) && words(r.marka).every(t => genelMi(t) || UNVAN.has(t)))) ekle(r.marka, AG);
+      for (const p of r.firma.split('-')) if (p.trim().length > 3) ekle(p.trim(), FI);
+    }
+    return [...m.values()];
+  }
+  // Uzun metnin içinde, birkaç harf hatasına izin vererek ara
+  function icinde(ad, metin, max) {
+    if (metin.includes(ad)) return 0;
+    if (!max || metin.length < ad.length - max) return 99;
+    let p = new Array(ad.length + 1); for (let i = 0; i <= ad.length; i++) p[i] = i;
+    let en = 99;
+    for (const c of metin) {
+      let k = p[0]; p[0] = 0;
+      for (let i = 1; i <= ad.length; i++) { const e = p[i]; p[i] = Math.min(p[i] + 1, p[i - 1] + 1, k + (ad[i - 1] !== c)); k = e; }
+      if (p[ad.length] < en) en = p[ad.length];
+    }
+    return en;
+  }
+  const izin = n => n >= 14 ? 2 : n >= 7 ? 1 : 0;
+  function fotoEsle(data, satirlar) {
+    const L = satirlar.map(s => { const w = words(s.t).map(duzelt); return {w, c: w.join(''), h: s.h}; }).filter(l => l.c);
+    const iri = Math.max(0.001, ...L.map(l => l.h)), tum = L.map(l => l.c).join(''), hepsiW = new Set(L.flatMap(l => l.w));
+    const out = [];
+    for (const a of adlar(data)) {
+      let s = 0;
+      if (a.tur === AG) {
+        const tam = a.w.map(duzelt).join(''), oz = a.oz.map(duzelt);
+        // Adın tamamı bir satırda ya da art arda satırlarda
+        const l = L.filter(x => tam.length >= 6 ? icinde(tam, x.c, izin(tam.length)) <= izin(tam.length) : x.w.includes(tam) || x.c === tam);
+        if (l.length) s = (a.w.length > 1 && tam.length >= 8 ? 80 : 50) + (l.some(x => x.c.includes(tam)) ? 10 : 0);
+        else if (a.w.length > 1 && tam.length >= 8 && tum.includes(tam)) s = 75;
+        else if (oz.length) { // ayırt edici kelimelerin hepsi
+          const k = oz.map(t => Math.max(0, ...L.map(x => x.w.includes(t) ? x.h : t.length >= 6 && icinde(t, x.c, t.length >= 7 ? 1 : 0) <= (t.length >= 7 ? 1 : 0) ? x.h : 0)));
+          if (k.every(Boolean)) s = oz.length > 1 ? 60 : (oz[0].length >= 5 ? 45 : 25);
+        }
+        if (s && s < 70) { // tek kelimelik adda yazının iriliği önemli: marka genelde en iri yazıdır
+          const h = Math.max(...L.filter(x => oz.concat(tam).some(t => x.w.includes(t) || (t.length >= 6 && icinde(t, x.c, izin(t.length)) <= izin(t.length)))).map(x => x.h), 0) / iri;
+          if (h < .3) s -= 30; else if (h > .6) s += 8;
+        }
+      } else {
+        // Firma: unvanın başı, ayırt edici kelimeyi içerecek ve en az 8 harf olacak kadar
+        let k = '', o = a.oz.length ? 0 : 1;
+        for (const w of a.w) { k += duzelt(w); if (a.oz.includes(w)) o = 1; if (o && k.length >= 8) break; }
+        if (k.length < 8 || !o) continue;
+        const hata = k.length >= 10 && a.oz.join('').length >= 7 ? 1 : 0, d = icinde(k, tum, hata);
+        if (d <= hata) s = 85 + Math.min(10, k.length - 8) - d * 10;
+      }
+      if (s >= 40) out.push({ad: a.ad, tur: a.tur, s});
+    }
+    out.sort((x, y) => y.s - x.s || y.ad.length - x.ad.length);
+    // Aynı kaydı gösteren adlardan bir tane yeter
+    const son = [], gor = new Set();
+    for (const x of out) { const k = norm(x.ad); if (![...gor].some(g => g.includes(k) || k.includes(g))) { gor.add(k); son.push(x); } }
+    return son.slice(0, 4);
+  }
+  return {norm, words, hazirla, ara, fotoEsle};
+})();
+if (typeof module !== 'undefined') module.exports = Arama;
