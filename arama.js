@@ -99,10 +99,11 @@ const Arama = (() => {
     }
     const adaylar = [];
     for (const r of data) {
-      const a = puan(ozAd, r.mk), f = puan(ozAd, r.fw);
+      const a = puan(ozAd, r.mk); let f = puan(ozAd, r.fw);
+      if (f === 1 && ozAd.some(t => t.length < 7)) f = 0; // kısa adlar kişi soyadlarına rastgele benziyor (Ülker / Ülger)
       let s = Math.max(a, f), yer = a >= f && a ? AG : FI;
       // Bir kısmı markada bir kısmı firmada geçebilir
-      if (!s) { const k = puan(ozAd, new Set([...r.mk, ...r.fw])); if (k) { s = k; yer = FI; } }
+      if (!s) { const k = puan(ozAd, new Set([...r.mk, ...r.fw])); if (k > 1) { s = k; yer = FI; } }
       if (s) adaylar.push({r, yer, s});
     }
     const kesin = adaylar.filter(x => x.s === 3);

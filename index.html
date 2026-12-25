@@ -160,7 +160,7 @@ function ciz() {
   if (foto?.asama) { d = null; liste = []; }
   else if (foto && !yazi) {
     d = foto.hata ? ['dikkat', 'Fotoğraf okunamadı', foto.hata]
-      : ['notr', foto.sec.length ? 'Fotoğrafta listedeki bir adı bulamadım' : 'Fotoğrafta yazı okuyamadım', 'Bu, ürünün listede olmadığını göstermez. ' + (foto.sec.length ? 'Yukarıda marka görünüyorsa ona dokun ya da adı elle yaz. ' : '') + 'Paketin arkasındaki üretici firma yazısını yakından ve düz çekmeyi dene.'];
+      : ['notr', foto.sec.length ? 'Okuduğum yazılar listede yok' : 'Fotoğrafta yazı okuyamadım', foto.sec.length ? 'Marka yukarıda doğru okunduysa bu adla kayıt bulunamadı. Yanlış okunduysa adı elle yaz. Aynı firma başka markayla listede olabilir, paketin arkasındaki üretici yazısını da çek. Kayıt çıkmaması ürünün güvenli olduğunu kanıtlamaz.' : 'Paketi biraz daha yakından, düz ve aydınlıkta çek ya da adı elle yaz.'];
   }
   const D = $('durum');
   D.hidden = !d;
