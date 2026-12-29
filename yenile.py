@@ -19,6 +19,9 @@ for l in t.split('\n'):
 say=collections.Counter(r[0] for r in R)
 for k in N:
     if not beklenen.get(k) or say[k]!=beklenen[k]: dur(f'{k}: {say[k]} satır, sitede {beklenen.get(k)}')
+# Ürünü, tespiti ve yeri hiç olmayan satır firma kaydı değil, nottur (ör. mahkeme kararı): aramaya alınmaz
+NOT=[r for r in R if all(x in ('','-') for x in r[3:9])]
+R=[r for r in R if r not in NOT]
 eski=[[r[k] for k in K] for r in json.load(open(app+'kayitlar.json'))]
 es=collections.Counter(r[0] for r in eski)
 for k in N:
@@ -36,3 +39,4 @@ def c(h):
 yaz(kok+'veri/bakanlik-listesi-guncel.csv',c)
 print(f'TAMAM toplam {len(R)} {dict(say)}, yeni {len(yeni)}, listeden çıkan {giden}')
 for r in yeni[:15]: print('+',N[r[0]],'|',r[2],'|',r[3],'|',r[4])
+for r in NOT: print('not, aramaya alınmadı:',N[r[0]],'|',r[1],'|',r[2])
