@@ -27,29 +27,43 @@ const Arama = (() => {
     zeytinyağı zeytinyağ bal balı pekmez pekmezi sirke sirkesi salça salçası sumak kekik biber çay çayı kahve kahvesi çikolata baklava macun macunu kapsül`));
   const MAGAZA = new Set(words('a101 bim şok migros carrefour carrefoursa file hakmar metro tarım kredi'));
 
+  const KISA = 3; // bundan kısa adlarda harf hatası aranmaz
   const AG = 'marka', FI = 'firma';
+  // Marka adının yazım karşılaştırması için hâli: bitişik tamamı ve ayırt edici kelimeleri (0/o, 1/i, 5/s, 8/b karışıklığı giderilmiş)
+  const adi = s => { const w = words(s); return {tam: w.map(duzelt).join(''), k: w.filter(t => !UNVAN.has(t) && !genelMi(t) && t.length > 2 && !/^\d+$/.test(t)).map(duzelt)}; };
   function hazirla(rows) {
     return rows.map((r, i) => {
       const bos = x => !x || x === '-';
       const mk = words((bos(r.marka) ? '' : r.marka) + ' ' + r.urun), fw = words(r.firma);
       const cift = a => a.slice(1).map((w, j) => '~' + a[j] + w) /* bitişik yazım: Koca Sinan = Kocasinan */;
       return {...r, i, mk: new Set([...mk, ...cift(mk)]), fw: new Set([...fw, ...cift(fw)]),
-        fkey: norm(r.firma), pn: norm(r.parti).replace(/ /g, '')};
+        ad: bos(r.marka) ? null : adi(r.marka), fkey: norm(r.firma), pn: norm(r.parti).replace(/ /g, '')};
     });
   }
   // Harf hatası sayısı (yan yana iki harfin yer değişmesi tek hata)
   function mesafe(a, b, max) {
     if (Math.abs(a.length - b.length) > max) return 99;
-    let pp, p = Array.from({length: b.length + 1}, (_, j) => j);
+    let pp, p = Array.from({length: b.length + 1}, (_, j) => j), onceki = 0;
     for (let i = 1; i <= a.length; i++) {
       const c = [i];
       for (let j = 1; j <= b.length; j++) {
         c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1]));
         if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) c[j] = Math.min(c[j], pp[j - 2] + 1);
       }
-      pp = p; p = c;
+      const en = Math.min(...c);
+      if (en > max && onceki >= max) return 99; // artık sınırın altına inemez
+      onceki = en; pp = p; p = c;
     }
     return p[b.length];
+  }
+  // Aynı kelimeler yüzlerce kayıtta geçiyor, sonucu sakla
+  const HB = new Map();
+  function yakinMi(t, w, m) {
+    if (Math.abs(t.length - w.length) > m) return false;
+    let b = HB.get(t);
+    if (!b) { if (HB.size > 50) HB.clear(); HB.set(t, b = new Map()); }
+    if (!b.has(w)) b.set(w, mesafe(t, w, 2));
+    return b.get(w) <= m;
   }
   // 3 = aynı kelime, 2 = böyle başlıyor, 1 = yazımı benziyor
   function kelime(t, set) {
@@ -58,7 +72,8 @@ const Arama = (() => {
     const max = t.length >= 8 ? 2 : t.length >= 5 ? 1 : 0;
     for (const w of set) {
       if (t.length >= 3 && w.startsWith(t) && (GENEL.has(t) || !GENEL.has(w))) return 2;
-      if (max && !best && w.length >= 4 && !GENEL.has(w) && w[0] === t[0] && mesafe(t, w, max) <= max) best = 1;
+      // İlk harf farklıysa yalnızca tek hataya izin var
+      if (max && !best && w.length >= 4 && w[0] !== '~' && !GENEL.has(w)) { if (yakinMi(t, w, w[0] === t[0] ? max : 1)) best = 1; }
     }
     return best;
   }
@@ -70,6 +85,32 @@ const Arama = (() => {
     return m;
   }
   const genelMi = t => GENEL.has(t) || /^\d+(g|gr|kg|ml|l|lt|litre)$/.test(t);
+
+  // Kısa adlarda ve ilk harfte de tek harf hatasını yakalar. Marka adına bakar, kısa firma adına bakmaz:
+  // kısa adlar kişi soyadlarına rastgele benziyor (Ülker / Ülger).
+  function yakin(data, q, oz) {
+    const tam = words(q).map(duzelt).join(''), k = oz.map(duzelt), bellek = new Map();
+    // Kısa kelime, çok kelimeli bir adın tek parçasına benziyorsa sayma (Dost / Dört Mevsim)
+    const kelimeYakin = (t, w, ad) => t === w || (Math.min(t.length, w.length) >= (ad.k.length > k.length ? 5 : KISA) && mesafe(t, w, 1) <= 1);
+    const bak = ad => {
+      const m = tam.length >= 10 ? 2 : 1;
+      if (tam === ad.tam || (Math.min(tam.length, ad.tam.length) >= KISA && mesafe(tam, ad.tam, m) <= m)) return 1;
+      if (!k.length || !ad.k.length) return 0;
+      if (k.every(t => ad.k.some(w => kelimeYakin(t, w, ad)))) return 1;
+      return k.length > 1 && k.some(t => t.length >= 6 && ad.k.some(w => kelimeYakin(t, w, ad))) ? .5 : 0; // yalnızca bir kelimesi benziyor
+    };
+    // Firma unvanının başı en az üç kelimeyle yazıldıysa orada da tek harf hatasını yakala
+    const fBellek = new Map(), firmaYakin = f => {
+      if (words(q).length < 3 || tam.length < 10) return 0;
+      if (!fBellek.has(f)) { const u = f.replace(/ /g, ''); fBellek.set(f, [-1, 0, 1].some(n => mesafe(tam, u.slice(0, tam.length + n), 1) <= 1) ? 1 : 0); }
+      return fBellek.get(f);
+    };
+    return data.map(r => {
+      if (r.ad && !bellek.has(r.ad.tam)) bellek.set(r.ad.tam, bak(r.ad));
+      const s = r.ad ? bellek.get(r.ad.tam) : 0;
+      return s === 1 ? {r, yer: AG, s} : firmaYakin(r.fkey) ? {r, yer: FI, s: 1} : {r, yer: AG, s};
+    }).filter(x => x.s);
+  }
 
   function ara(data, q) {
     const hepsi = words(q).filter(t => !UNVAN.has(t));
@@ -108,9 +149,11 @@ const Arama = (() => {
     }
     const kesin = adaylar.filter(x => x.s === 3);
     if (kesin.length) return bitir(cevap, kesin.some(x => x.yer === AG) ? 'marka' : 'firma', kesin, data);
-    if (adaylar.length) {
-      const m = Math.max(...adaylar.map(x => x.s));
-      return bitir(cevap, 'benzer', adaylar.filter(x => x.s === m), data);
+    let yk = cevap.magaza ? [] : yakin(data, q, ozAd);
+    if (adaylar.length || yk.some(x => x.s === 1)) yk = yk.filter(x => x.s === 1);
+    if (adaylar.length || yk.length) {
+      const m = Math.max(0, ...adaylar.map(x => x.s)), ilk = adaylar.filter(x => x.s === m), var_ = new Set(ilk.map(x => x.r.i));
+      return bitir(cevap, 'benzer', [...ilk, ...yk.filter(x => !var_.has(x.r.i))], data);
     }
     // Birden çok kelimeden yalnızca bir kısmı tutuyorsa benzer say
     if (ozAd.length > 1) {
@@ -119,6 +162,8 @@ const Arama = (() => {
       if (m) return bitir(cevap, 'kismi', k.filter(x => x.k === m), data);
     }
     cevap.tur = 'yok';
+    // "teryağı" gibi: marka değil, yanlış yazılmış bir ürün kelimesi
+    cevap.yazim = ozAd.every(t => t.length >= 5 && [...TUR].some(w => w.length >= 5 && mesafe(t, w, 1) <= 1));
     return cevap;
   }
   function bitir(c, tur, hit, data) {
