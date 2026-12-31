@@ -133,12 +133,13 @@ function hukum(c, yazi) {
       return ['kotu', `Dikkat: ${ad} listede`, `${n} kayıt var${f > 1 ? `, ${f} farklı firmada` : ''}. ${saglik ? 'Sağlığı tehlikeye düşürebilecek ürün kaydı da var. ' : ''}${c.sayi.length ? (c.partiVar ? 'Yazdığın numara da kayıtlarda geçiyor. ' : 'Yazdığın numara bu kayıtlarda yok, parti farklı olabilir. ') : ''}${bak}`];
     case 'firmaTam': return ['dikkat', 'Bu firmanın listede kaydı var', `${ad} için ${n} kayıt bulundu. Elindeki ürün ve parti numarası aşağıdakilerden biri mi, karşılaştır.`];
     case 'firma': return ['dikkat', `${ad} bir firma adında geçiyor`, 'Paketteki üretici aşağıdaki firma mı, tam adına bak. Değilse bu kayıt senin ürününle ilgili değil.'];
-    case 'benzer': return ['dikkat', `${ad} birebir yok, benzer adlar var`, 'Aşağıdakiler başka markalar olabilir. Paketteki adla karşılaştır.'];
+    case 'benzer': return ['dikkat', `${ad} birebir yok, benzer adlar var`, 'Harf hatası olabilir. Paketteki adı aşağıdakilerle harf harf karşılaştır. Aynı değilse bunlar başka markalardır.'];
     case 'kismi': return ['dikkat', `${ad} birebir yok`, 'Yazdığın kelimelerin yalnızca bir kısmı bu kayıtlarda geçiyor. Farklı firmalar olabilir.'];
     case 'genel': return ['notr', `${ad} ${n} kayıtta geçiyor`, 'Bu çok genel bir ifade, tek başına bir markayı göstermez. Paketteki markayı veya firmayı da yaz.'];
     case 'sadeceSayi': return ['notr', 'Marka veya firma adını da yaz', 'Parti numarası tek başına yetmez, farklı firmalar aynı numarayı kullanabiliyor.'];
     case 'yok':
       if (c.magaza) return ['notr', `${ad} için kayıt yok`, 'Mağaza adı yerine paketteki markayı ve arkasındaki üretici firmayı yaz.'];
+      if (c.yazim) return ['notr', `${ad} anlaşılamadı`, 'Yazımı kontrol et. Paketteki markayı veya üretici firmayı yaz.'];
       return [c.oz.join('').length > 2 ? 'yok' : 'notr', `${ad} adıyla listede kayıt yok`, 'Bu, ürünün güvenli olduğunu garanti etmez. Paketin arkasındaki üretici firmayı da ara.'];
   }
 }
