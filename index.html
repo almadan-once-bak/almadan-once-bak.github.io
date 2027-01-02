@@ -131,6 +131,7 @@ function hukum(c, yazi) {
     case 'marka':
       if (c.turYok) return ['dikkat', `${ad} yok, ama bu markanın başka ürünü listede`, `Bu adla ${n} kayıt var. ${bak}`];
       return ['kotu', `Dikkat: ${ad} listede`, `${n} kayıt var${f > 1 ? `, ${f} farklı firmada` : ''}. ${saglik ? 'Sağlığı tehlikeye düşürebilecek ürün kaydı da var. ' : ''}${c.sayi.length ? (c.partiVar ? 'Yazdığın numara da kayıtlarda geçiyor. ' : 'Yazdığın numara bu kayıtlarda yok, parti farklı olabilir. ') : ''}${bak}`];
+    case 'parca': return ['dikkat', `${ad} başka bir adın içinde geçiyor`, 'Paketteki markanın tam adı aşağıdakiyle aynı mı, bak. Değilse bu kayıt senin ürününle ilgili değil.'];
     case 'firmaTam': return ['dikkat', 'Bu firmanın listede kaydı var', `${ad} için ${n} kayıt bulundu. Elindeki ürün ve parti numarası aşağıdakilerden biri mi, karşılaştır.`];
     case 'firma': return ['dikkat', `${ad} bir firma adında geçiyor`, 'Paketteki üretici aşağıdaki firma mı, tam adına bak. Değilse bu kayıt senin ürününle ilgili değil.'];
     case 'benzer': return ['dikkat', `${ad} birebir yok, benzer adlar var`, 'Harf hatası olabilir. Paketteki adı aşağıdakilerle harf harf karşılaştır. Aynı değilse bunlar başka markalardır.'];
@@ -166,7 +167,7 @@ function ciz() {
   const D = $('durum');
   D.hidden = !d;
   if (d) { D.className = d[0]; const h = `<h2>${d[1]}</h2><p>${d[2]}</p>`; if (D.innerHTML !== h) D.innerHTML = h; }
-  $('sonuc').innerHTML = liste.slice(0, goster).map((g, i) => (i === ayrac ? '<h2 class="b ay">Bu ad şu firma unvanlarında da geçiyor</h2><p class="soluk">Marka değil, unvan benzerliği. Başka firmalar olabilir.</p>' : '') + firma(g)).join('') + (liste.length > goster ? `<button class="cok" id="cok" type="button">Daha fazla göster (${liste.length - goster} firma)</button>` : '');
+  $('sonuc').innerHTML = liste.slice(0, goster).map((g, i) => (i === ayrac ? '<h2 class="b ay">Bu kelime şu adlarda da geçiyor</h2><p class="soluk">Başka marka veya firmalar olabilir.</p>' : '') + firma(g)).join('') + (liste.length > goster ? `<button class="cok" id="cok" type="button">Daha fazla göster (${liste.length - goster} firma)</button>` : '');
   $('bas').hidden = !!d || !!foto;
 }
 // Fotoğraftan okunanlar: listede eşleşen adlar ya da dokunulabilecek yazılar

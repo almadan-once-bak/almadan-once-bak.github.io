@@ -10,3 +10,7 @@ let yesil=[],n=0;for(const m of new Set(D.map(r=>A.norm(r.marka)).filter(Boolean
 console.log('harf hatası',n,'yeşile düşen',yesil.length,yesil.slice(0,20));
 // Bilinen, listede olmayan markalar yeşil kalmalı
 console.log('yanlış alarm',['Ülker','Sütaş','Torku','Eker','İçim','Dost','Balparmak','Komili','Çaykur','Banvit','Yudum','Migros','bim'].filter(q=>A.ara(D,q).tur!=='yok'));
+// Aynen yazılan marka kırmızı (ya da çok genelse gri) olmalı, turuncuya düşmemeli
+console.log('aynen yazılınca kırmızı olmayan marka',[...new Set(D.filter(r=>r.marka!=='-').map(r=>r.marka))].filter(m=>!['marka','genel'].includes(A.ara(D,m).tur)));
+// Uzun bir adın parçası, kişi soyadı ya da ürün tanımındaki kelime kırmızı olmamalı
+console.log('fazla kırmızı',['Bizim','Sultan','Namık','tablet','coffee','ızgara','fındık','Filiz','Pınar','Şahin'].filter(q=>A.ara(D,q).tur==='marka'));
